@@ -22,3 +22,12 @@ spring:
     hikari:
       connection-timeout: 2000
       maximum-pool-size: 5
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
