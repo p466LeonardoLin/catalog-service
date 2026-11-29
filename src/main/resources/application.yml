@@ -1,5 +1,6 @@
 # spring.application.name=catalog-service
 server:
+  shutdown: graceful
   port: 9001
   tomcat:
     connection-timeout: 2s
@@ -11,6 +12,8 @@ polar:
   greeting: Welcome to the local book catalog!
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 15s
   application:
     name: catalog-service
 
