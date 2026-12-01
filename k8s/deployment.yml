@@ -41,11 +41,15 @@ spec:
             httpGet:
               path: /actuator/health/readiness
               port: 9001
-            initialDelaySeconds: 10
+            initialDelaySeconds: 30
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 5
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 9001
-            initialDelaySeconds: 20
+            initialDelaySeconds: 90
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 5
