@@ -20,7 +20,7 @@ class BookJsonTests {
     void testSerialize() throws Exception {
         var now = Instant.now();
         var book = new Book(394L, "1234567890", "Title", "Author", 9.90, "Polarsophia",
-                            now, now, 21);
+                            now, now, "jenny", "marcus", 21);
         var content = json.write(book);
         assertThat(content).extractingJsonPathNumberValue("@.id").isEqualTo(book.id().intValue());
         assertThat(content).extractingJsonPathStringValue("@.isbn").isEqualTo(book.isbn());
@@ -33,6 +33,8 @@ class BookJsonTests {
             .isEqualTo(now.toString());
         assertThat(content).extractingJsonPathStringValue("@.lastModifiedDate")
             .isEqualTo(now.toString());
+        assertThat(content).extractingJsonPathStringValue("@.createdBy").isEqualTo("jenny");
+        assertThat(content).extractingJsonPathStringValue("@.lastModifiedBy").isEqualTo("marcus");
         assertThat(content).extractingJsonPathNumberValue("@.version").isEqualTo(book.version());
     }
 
@@ -49,13 +51,15 @@ class BookJsonTests {
               "publisher": "Polarsophia",
               "createdDate": "2026-10-01T10:15:30.000Z",
               "lastModifiedDate": "2026-10-01T10:15:30.000Z",
+              "createdBy": "jenny",
+              "lastModifiedBy": "marcus",
               "version": 21
             }
             """;
         assertThat(json.parse(content))
             .usingRecursiveComparison()
             .isEqualTo(new Book(394L, "1234567890", "Title", "Author", 9.90, "Polarsophia",
-                                instant, instant, 21));
+                                instant, instant, "jenny", "marcus", 21));
     }
 
     @Test

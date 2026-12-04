@@ -4,6 +4,8 @@ package com.polarbookshop.catalog_service.domain;
 import java.time.Instant;
 
 import jakarta.validation.constraints.*;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.LastModifiedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -39,6 +41,8 @@ public record Book(
     @LastModifiedDate
     Instant lastModifiedDate,
 
+    @CreatedBy String createdBy,
+    @LastModifiedBy String lastModifiedBy,
     @Version
     int version
 
@@ -49,6 +53,6 @@ public record Book(
 
     public static Book of(String isbn, String title, String author, Double price,
                           String publisher) {
-        return new Book(null, isbn, title, author, price, publisher, null, null, 0);
+        return new Book(null, isbn, title, author, price, publisher, null, null, null, null, 0);
     }
 }

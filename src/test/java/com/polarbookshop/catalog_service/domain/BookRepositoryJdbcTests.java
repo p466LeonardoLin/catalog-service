@@ -10,6 +10,7 @@ import org.springframework.boot.test.autoconfigure.data.jdbc.DataJdbcTest;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -133,12 +134,27 @@ class BookRepositoryJdbcTests {
         var second = bookRepository.findByIsbn("1236543001").get();  
 
         bookRepository.save(new Book(first.id(), first.isbn(), "C1", first.author(),
-            first.price(), first.publisher(), first.createdDate(), first.lastModifiedDate(),
+            first.price(), first.publisher(), first.createdDate(), first.lastModifiedDate(), first.createdBy(), first.lastModifiedBy(),
             first.version()));
 
         var stale = new Book(second.id(), second.isbn(), "C2", second.author(),
-            second.price(), second.publisher(), second.createdDate(), second.lastModifiedDate(),
+            second.price(), second.publisher(), second.createdDate(), second.lastModifiedDate(), second.createdBy(), second.lastModifiedBy(),
             second.version());
         assertThatThrownBy(() -> bookRepository.save(stale)).isInstanceOf(OptimisticLockingFailureException.class);
+    }
+
+    @Test
+    void whenCreateBookNotAuthenticatedThenNoAuditMetadata() {
+        var created = bookRepository.save(Book.of("1232343456", "Title", "Author", 12.90));
+        assertThat(created.createdBy()).isNull();
+        assertThat(created.lastModifiedBy()).isNull();
+    }
+
+    @Test
+    @WithMockUser("john")                      // runs in an authenticated context
+    void whenCreateBookAuthenticatedThenAuditMetadata() {
+        var created = bookRepository.save(Book.of("1232343457", "Title", "Author", 12.90));
+        assertThat(created.createdBy()).isEqualTo("john");
+        assertThat(created.lastModifiedBy()).isEqualTo("john");
     }
 }

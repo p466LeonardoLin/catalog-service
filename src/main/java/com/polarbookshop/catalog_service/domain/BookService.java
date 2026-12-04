@@ -43,7 +43,7 @@ public class BookService {
                     book.price(),
                     book.publisher(),
                     existing.createdDate(),
-                    existing.lastModifiedDate(),
+                    existing.lastModifiedDate(), existing.createdBy(), existing.lastModifiedBy(),
                     existing.version()
                 );
 

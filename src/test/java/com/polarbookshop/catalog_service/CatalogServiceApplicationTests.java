@@ -2,6 +2,7 @@ package com.polarbookshop.catalog_service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dasniko.testcontainers.keycloak.KeycloakContainer;
+import java.time.Duration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +28,8 @@ class CatalogServiceApplicationTests {
     @Container
     static KeycloakContainer keycloak =
         new KeycloakContainer("quay.io/keycloak/keycloak:26.0")
-            .withRealmImportFile("test-realm-config.json");
+            .withRealmImportFile("test-realm-config.json")
+            .withStartupTimeout(Duration.ofMinutes(5));
 
     // getAuthServerUrl() may or may not end with a slash: normalise it
     private static String authServerUrl() {
