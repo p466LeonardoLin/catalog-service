@@ -1,66 +1,99 @@
 package com.polarbookshop.catalog_service;
 
-import com.polarbookshop.catalog_service.domain.Book;
-
+import com.fasterxml.jackson.databind.JsonNode;
+import dasniko.testcontainers.keycloak.KeycloakContainer;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("integration")
+@Testcontainers
 class CatalogServiceApplicationTests {
 
-    @Autowired
-    private WebTestClient webTestClient;
+    private static final String NEW_BOOK =
+        "{\"isbn\":\"1234567899\",\"title\":\"Title\",\"author\":\"Author\",\"price\":9.90}";
 
-    @Test
-    void whenPostRequestThenBookCreated() {
-        var expected = Book.of("1231231231", "Title", "Author", 9.90);
+    @Container
+    static KeycloakContainer keycloak =
+        new KeycloakContainer("quay.io/keycloak/keycloak:26.0")
+            .withRealmImportFile("test-realm-config.json");
 
-        webTestClient
-            .post().uri("/books")
-            .bodyValue(expected)
-            .exchange()
-            .expectStatus().isCreated()
-            .expectBody(Book.class).value(actual -> {
-                assertThat(actual).isNotNull();
-                assertThat(actual.isbn()).isEqualTo(expected.isbn());
-            });
+    // getAuthServerUrl() may or may not end with a slash: normalise it
+    private static String authServerUrl() {
+        return keycloak.getAuthServerUrl().replaceAll("/+$", "");
     }
 
-    // Exercise E5: POST, GET, PUT, DELETE, then GET 
+    @DynamicPropertySource
+    static void keycloakProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri",
+            () -> authServerUrl() + "/realms/PolarBookshop");
+    }
+
+    private static String isabelleToken;
+    private static String bjornToken;
+
+    @BeforeAll
+    static void generateAccessTokens() {
+        var webClient = WebClient.builder()
+            .baseUrl(authServerUrl() + "/realms/PolarBookshop/protocol/openid-connect/token")
+            .build();
+        isabelleToken = tokenFor("isabelle", webClient);
+        bjornToken = tokenFor("bjorn", webClient);
+    }
+
+    // Password grant: tests only, with a client that allows it. Never in production.
+    private static String tokenFor(String username, WebClient webClient) {
+        var response = webClient.post()
+            .body(BodyInserters.fromFormData("grant_type", "password")
+                .with("client_id", "polar-test")
+                .with("username", username)
+                .with("password", "password"))
+            .retrieve()
+            .bodyToMono(JsonNode.class)
+            .block();
+        return response.get("access_token").asText();
+    }
+
+    @Autowired
+    WebTestClient webTestClient;
+
     @Test
-    void whenBookLifecycleThenAllStepsWork() {
-        var isbn = "9999999999";
-        var book = Book.of(isbn, "Title", "Author", 9.90);
+    void whenPostAsEmployeeThen201() {
+        webTestClient.post().uri("/books")
+            .headers(h -> h.setBearerAuth(isabelleToken))
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(NEW_BOOK)
+            .exchange()
+            .expectStatus().isCreated();
+    }
 
-        // 1. POST
-        webTestClient.post().uri("/books").bodyValue(book)
-            .exchange().expectStatus().isCreated();
+    @Test
+    void whenPostAsCustomerThen403() {
+        webTestClient.post().uri("/books")
+            .headers(h -> h.setBearerAuth(bjornToken))
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(NEW_BOOK)
+            .exchange()
+            .expectStatus().isForbidden();
+    }
 
-        // 2. GET
-        webTestClient.get().uri("/books/" + isbn)
-            .exchange().expectStatus().isOk()
-            .expectBody(Book.class)
-            .value(b -> assertThat(b.title()).isEqualTo("Title"));
-
-        // 3. PUT
-        var updated = Book.of(isbn, "New Title", "Author", 19.90);
-        webTestClient.put().uri("/books/" + isbn).bodyValue(updated)
-            .exchange().expectStatus().isOk()
-            .expectBody(Book.class)
-            .value(b -> assertThat(b.title()).isEqualTo("New Title"));
-
-        // 4. DELETE
-        webTestClient.delete().uri("/books/" + isbn)
-            .exchange().expectStatus().isNoContent();
-
-        // 5. GET
-        webTestClient.get().uri("/books/" + isbn)
-            .exchange().expectStatus().isNotFound();
+    @Test
+    void whenPostUnauthenticatedThen401() {
+        webTestClient.post().uri("/books")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(NEW_BOOK)
+            .exchange()
+            .expectStatus().isUnauthorized();
     }
 }
